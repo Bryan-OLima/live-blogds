@@ -532,6 +532,7 @@
           <button id="tab-mesa" onclick="switchSection('mesa')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-paper-kraft hover:bg-paper-kraftDark border border-ink-soft/30 text-ink-main font-mono text-[11px] sm:text-xs font-semibold shadow-sm transition-colors">
             <img src="assets/icons/espada.png" alt="" class="icon-px w-4 h-4" />
             <span>Mesa do Siu</span>
+            <span id="mesa-pendentes-badge" class="hidden px-1.5 bg-accent-brick text-paper-receipt text-[10px] font-bold" title="Pedidos de zerados esperando aprovação"></span>
           </button>
         </div>
       </div>
@@ -1169,6 +1170,14 @@
           Carimbar ZERADO + Publicar no Blog
         </button>
       </form>
+
+      <!-- SEÇÃO 5: PEDIDOS DE ZERADOS (FILA DE APROVAÇÃO) -->
+      <div id="admin-pedidos" data-win="5. Pedidos de Zerados" data-icon="bandeira" data-scope="0 pendentes" class="ruled-paper-compact p-5 sm:p-6 space-y-4">
+        <p class="text-xs text-ink-soft">Zerados enviados pela comunidade em <strong>Enviar meu zerado</strong>. Aprovados entram em <strong>Zerados pela Comunidade</strong>; rejeitados saem da fila. <span class="font-mono text-[10px] text-ink-pencil">(prévia: a fila fica só neste navegador até a integração)</span></p>
+        <div id="admin-pedidos-list" class="space-y-3">
+          <!-- Renderizado via JS -->
+        </div>
+      </div>
     </section>
   </main>
 
@@ -1248,7 +1257,7 @@
           <input id="envio-comment" type="text" maxlength="140" placeholder="O que achou do final?" class="w-full bg-paper-receipt border border-ink-soft/30 px-3 py-2 text-sm text-ink-main" /></label>
       </div>
       <div class="modal-actions flex items-center justify-between gap-2 pt-2">
-        <span class="font-mono text-[10px] text-ink-pencil">prévia: envio ainda não conectado</span>
+        <span class="font-mono text-[10px] text-ink-pencil">prévia: a fila fica neste navegador</span>
         <div class="flex gap-2">
           <button type="button" onclick="closeEnvioZeradoModal()" class="px-4 py-2 bg-paper-light font-mono text-xs font-semibold text-ink-main">Cancelar</button>
           <button type="submit" class="px-4 py-2 bg-accent-olive text-paper-receipt font-mono text-xs font-semibold">Enviar para aprovação</button>
@@ -1364,6 +1373,12 @@
         { por: 'comunidade', jogador: 'taverneiro99', id: 'zc-4', game: 'GTA III', console: 'PS2', date: '2027-01-22', hours: 14, nota: 4, tag: 'zerado', comment: 'Desenterrei o PS2 depois da live retrô.' },
         { por: 'siu', id: 'z-6', game: 'Hades', console: 'PC', date: '2027-01-09', hours: 35, nota: 5, tag: 'zerado', comment: 'Primeira fuga completa com o chat gritando junto.' }
       ],
+      // Fila de aprovação dos zerados enviados pela comunidade
+      zeradosPendentes: [
+        { id: 'zp-1', jogador: 'dark_parry', game: 'Sekiro', console: 'PC', date: '2027-03-20', hours: 52, nota: 5, tag: 'zerado', comment: 'Isshin caiu na tentativa 31. Valeu pela força na live!', enviadoEm: '21 Mar 2027 · 21:12', print: 'creditos-sekiro.png' },
+        { id: 'zp-2', jogador: 'sora_br', game: 'Celeste', console: 'Switch 1', date: '2027-03-18', hours: 19, nota: 5, tag: '100', comment: 'Todos os morangos e o lado C. Meus dedos doem.', enviadoEm: '19 Mar 2027 · 20:47', print: '' },
+        { id: 'zp-3', jogador: 'guga_fps', game: 'Cyberpunk 2077', console: 'PS4', date: '2027-03-02', hours: 8, nota: 2, tag: 'limbado', comment: 'Travou demais no PS4, larguei.', enviadoEm: '03 Mar 2027 · 18:05', print: '' }
+      ],
       specialEvents: {
         '2026-12-30': { title: 'Live de Encerramento 2026', time: '19:30', desc: 'Retrospectiva das conquistas do ano + Rocket League com o chat.' },
         '2026-12-31': { title: 'Pausa de Ano Novo', time: '—', desc: 'Descanso da mesa e café com a família. Feliz 2027!' },
@@ -1463,6 +1478,7 @@
       renderBau();
       renderZerados();
       renderAdminAgenda();
+      renderAdminPedidos();
       renderAdminPreview();
     }
 
@@ -2060,6 +2076,75 @@
     // =========================================================================
     // 5. MESA DO SIU (ADMIN)
     // =========================================================================
+    // =========================================================================
+    // MESA, SEÇÃO 5: FILA DE APROVAÇÃO DOS ZERADOS
+    // =========================================================================
+    function renderAdminPedidos() {
+      const fila = state.zeradosPendentes || [];
+      const badge = document.getElementById('mesa-pendentes-badge');
+      badge.textContent = fila.length;
+      badge.classList.toggle('hidden', fila.length === 0);
+      const scope = document.querySelector('#admin-pedidos .px-scope');
+      if (scope) scope.textContent = `${fila.length} ${fila.length === 1 ? 'pendente' : 'pendentes'}`;
+
+      const list = document.getElementById('admin-pedidos-list');
+      if (!fila.length) {
+        list.innerHTML = `<div class="text-sm text-ink-soft italic py-2">Nenhum pedido esperando. Fila limpa!</div>`;
+        return;
+      }
+      list.innerHTML = fila.map((p) => {
+        const tag = getZeradoTag(p);
+        const nota = Math.max(0, Math.min(5, Number(p.nota) || 0));
+        const foraDoAno = !isDoAno(p);
+        return `
+        <div class="px-frame bg-paper-light p-4 space-y-2.5">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="font-mono text-sm">
+              <span class="font-bold text-accent-pen">@${escapeHtml(p.jogador)}</span>
+              <span class="text-ink-pencil"> · </span><span class="font-bold text-ink-main">${escapeHtml(p.game)}</span>
+              <span class="text-ink-pencil"> · </span><span class="inline-flex items-center gap-1 align-middle">${iconImg(getConsoleIcon(p.console), 'h-4 w-auto max-w-[32px]')}${escapeHtml(p.console)}</span>
+            </div>
+            <span class="font-mono text-[10px] text-ink-pencil">enviado ${escapeHtml(p.enviadoEm || '')}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-soft">
+            <span class="ink-stamp ${tag === '100' ? 'text-accent-pen' : tag === 'limbado' ? 'text-accent-olive' : 'text-accent-brick'}">${ZERADO_TAGS[tag]}</span>
+            <span>zerou em ${formatZeradoDate(p.date)}</span>
+            ${foraDoAno ? `<span class="text-accent-brick font-bold">· fora da temporada ${ZERADOS_ANO}</span>` : ''}
+            <span>· ${escapeHtml(String(p.hours))}h</span>
+            <span class="inline-flex items-center gap-0.5">· ${Array.from({ length: 5 }, (_, k) => iconImg('estrela', 'w-3.5 h-3.5' + (k < nota ? '' : ' opacity-25 grayscale'))).join('')}</span>
+            ${p.print ? `<span>· print: ${escapeHtml(p.print)}</span>` : ''}
+          </div>
+          ${p.comment ? `<p class="bg-paper-receipt border-l-[3px] border-[#a8551f] px-3 py-2 text-sm text-ink-main">"${escapeHtml(p.comment)}"</p>` : ''}
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="aprovarPedidoZerado('${escapeAttr(p.id)}')" class="px-4 py-1.5 bg-accent-olive hover:bg-ink-main text-paper-receipt font-mono text-xs font-bold">[ Aprovar ]</button>
+            <button onclick="rejeitarPedidoZerado('${escapeAttr(p.id)}')" class="px-4 py-1.5 bg-accent-brick hover:bg-ink-main text-paper-receipt font-mono text-xs font-bold">[ Rejeitar ]</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function aprovarPedidoZerado(id) {
+      const fila = state.zeradosPendentes || [];
+      const p = fila.find((x) => x.id === id);
+      if (!p) return;
+      state.zeradosPendentes = fila.filter((x) => x.id !== id);
+      const { enviadoEm, print, ...dados } = p;
+      state.zerados.unshift({ ...dados, id: 'zc-' + Date.now(), por: 'comunidade', image: '' });
+      saveState();
+      renderAll();
+      showToast(`Aprovado! ${p.game} de @${p.jogador} entrou em Zerados pela Comunidade.`);
+    }
+
+    function rejeitarPedidoZerado(id) {
+      const fila = state.zeradosPendentes || [];
+      const p = fila.find((x) => x.id === id);
+      if (!p) return;
+      state.zeradosPendentes = fila.filter((x) => x.id !== id);
+      saveState();
+      renderAll();
+      showToast(`Pedido de @${p.jogador} (${p.game}) rejeitado.`);
+    }
+
     function renderAdminAgenda() {
       const container = document.getElementById('admin-agenda-list');
       if (state.agenda.length === 0) {
@@ -2328,8 +2413,8 @@
       modal.classList.remove('flex');
     }
 
-    // Envio de zerado pela comunidade: por enquanto só o formulário (placeholder).
-    // Quando houver backend, submitEnvioZerado deve mandar os dados para a fila de aprovação.
+    // Envio de zerado pela comunidade: vai para state.zeradosPendentes (Mesa do Siu, seção 5).
+    // Por enquanto a fila fica no localStorage; com backend, submitEnvioZerado deve enviar ao servidor.
     function openEnvioZeradoModal() {
       const m = document.getElementById('envio-zerado-modal');
       m.classList.remove('hidden');
@@ -2345,10 +2430,30 @@
 
     function submitEnvioZerado(e) {
       e.preventDefault();
-      const game = document.getElementById('envio-game').value.trim();
+      const val = (id) => document.getElementById(id).value.trim();
+      const tag = val('envio-tag');
+      const file = document.getElementById('envio-print').files[0];
+      const agora = new Date();
+      const pedido = {
+        id: 'zp-' + Date.now(),
+        jogador: val('envio-jogador').replace(/^@/, ''),
+        game: val('envio-game'),
+        console: val('envio-console'),
+        date: val('envio-date'),
+        hours: Number(val('envio-hours')) || 0,
+        nota: Number(val('envio-nota')) || 5,
+        tag: ZERADO_TAGS[tag] ? tag : 'zerado',
+        comment: val('envio-comment'),
+        enviadoEm: `${String(agora.getDate()).padStart(2, '0')} ${ZERADO_MESES[agora.getMonth()]} ${agora.getFullYear()} · ${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`,
+        print: file ? file.name : '' // só o nome por enquanto; o arquivo em si virá com a integração
+      };
+      if (!state.zeradosPendentes) state.zeradosPendentes = [];
+      state.zeradosPendentes.push(pedido);
+      saveState();
+      renderAll();
       e.target.reset();
       closeEnvioZeradoModal();
-      showToast(`Recebido! "${game}" vai pra fila de aprovação do Siu. (prévia: ainda não é enviado)`);
+      showToast(`Recebido! "${pedido.game}" foi pra fila de aprovação do Siu.`);
     }
 
     function openResetConfirmModal() {
