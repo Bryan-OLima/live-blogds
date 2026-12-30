@@ -415,6 +415,9 @@
     .px-deco i:nth-child(2)::before { content: "□"; font-size: 10px; }
     .px-deco i:nth-child(3) { background: #d9483b; color: #fff; }
     .px-deco i:nth-child(3)::before { content: "×"; font-size: 13px; }
+    .px-deco i.px-close { cursor: pointer; }
+    .px-deco i.px-close:hover { background: #9e3528; }
+    .px-bar { position: sticky; top: 0; z-index: 2; }
     /* Corpo da janela recebe o padding que o painel tinha */
     .px-win > .px-body { padding: 1.1rem 1.25rem 1.25rem; }
     .px-win.ruled-paper-compact > .px-body, .px-win.ruled-paper > .px-body { padding-left: 1.25rem; }
@@ -465,7 +468,8 @@
 
     main button[class*="bg-accent-"],
     main button[class*="bg-ink-main"],
-    .modal-actions button {
+    .modal-actions button,
+    .btn-envio-zerado {
       border: 0 !important;
       box-shadow: inset 0 2px 0 #ffffff50, inset 0 -3px 0 #00000038, 0 0 0 2px #2c1d14 !important;
     }
@@ -511,14 +515,14 @@
           <button id="tab-diario" onclick="switchSection('diario')" class="binder-tab px-4 py-2 rounded-t-lg font-slab font-semibold text-sm whitespace-nowrap">
             <img src="assets/icons/estrela.png" alt="" class="icon-px" /><span><span class="tab-bracket">[</span> Diário <span class="tab-bracket">]</span></span>
           </button>
+          <button id="tab-zerados" onclick="switchSection('zerados')" class="binder-tab px-4 py-2 rounded-t-lg font-slab font-semibold text-sm whitespace-nowrap">
+            <img src="assets/icons/trofeu.png" alt="" class="icon-px" /><span><span class="tab-bracket">[</span> Zerados <span class="tab-bracket">]</span></span>
+          </button>
           <button id="tab-programacao" onclick="switchSection('programacao')" class="binder-tab px-4 py-2 rounded-t-lg font-slab font-semibold text-sm whitespace-nowrap">
             <img src="assets/icons/calendario.png" alt="" class="icon-px" /><span><span class="tab-bracket">[</span> Programação <span class="tab-bracket">]</span></span>
           </button>
           <button id="tab-bau" onclick="switchSection('bau')" class="binder-tab px-4 py-2 rounded-t-lg font-slab font-semibold text-sm whitespace-nowrap">
             <img src="assets/icons/dado.png" alt="" class="icon-px" /><span><span class="tab-bracket">[</span> Baú <span class="tab-bracket">]</span></span>
-          </button>
-          <button id="tab-zerados" onclick="switchSection('zerados')" class="binder-tab px-4 py-2 rounded-t-lg font-slab font-semibold text-sm whitespace-nowrap">
-            <img src="assets/icons/trofeu.png" alt="" class="icon-px" /><span><span class="tab-bracket">[</span> Zerados <span class="tab-bracket">]</span></span>
           </button>
         </nav>
 
@@ -932,6 +936,9 @@
       <div id="zerados-abas" class="flex flex-wrap gap-2">
         <button onclick="setZeradosAba('siu')" data-aba="siu" class="zerados-aba-btn px-4 py-2 font-mono text-xs font-bold uppercase inline-flex items-center gap-2"><img src="assets/icons/espada.png" alt="" class="icon-px w-5 h-5" />Zerados por Siu <span class="zerados-aba-count"></span></button>
         <button onclick="setZeradosAba('comunidade')" data-aba="comunidade" class="zerados-aba-btn px-4 py-2 font-mono text-xs font-bold uppercase inline-flex items-center gap-2"><img src="assets/icons/coracao.png" alt="" class="icon-px w-5 h-5" />Zerados pela Comunidade <span class="zerados-aba-count"></span></button>
+        <button onclick="openEnvioZeradoModal()" class="btn-envio-zerado sm:ml-auto px-4 py-2 bg-accent-olive hover:bg-ink-main text-paper-receipt font-mono text-xs font-bold uppercase inline-flex items-center gap-2 transition-colors">
+          <img src="assets/icons/bandeira.png" alt="" class="icon-px w-5 h-5" />+ Enviar meu zerado
+        </button>
       </div>
 
       <!-- Painel de números -->
@@ -940,6 +947,16 @@
       </div>
 
       <!-- Filtro por console -->
+      <!-- Busca: só em Zerados pela Comunidade -->
+      <div id="zerados-busca-wrap" class="hidden flex-col sm:flex-row sm:items-center gap-2">
+        <label for="zerados-busca" class="font-mono text-[11px] uppercase text-ink-pencil inline-flex items-center gap-2">
+          <img src="assets/icons/alvo.png" alt="" class="icon-px w-5 h-5" />Filtrar
+        </label>
+        <input id="zerados-busca" type="search" list="zerados-busca-sugestoes" oninput="setZeradosBusca(this.value)" placeholder="Jogo ou @usuário (ex: Hollow Knight, @mari_souls)" class="px-frame w-full sm:max-w-md bg-paper-receipt px-3 py-2 text-sm text-ink-main" />
+        <datalist id="zerados-busca-sugestoes"></datalist>
+        <span id="zerados-busca-info" class="font-mono text-[11px] text-ink-pencil"></span>
+      </div>
+
       <div id="zerados-filters" class="flex flex-wrap gap-1.5">
         <!-- Renderizado via JS -->
       </div>
@@ -1168,13 +1185,12 @@
   <!-- MODAL DE POST COMPLETO (FOLHA DO BLOG <-> EMBED NO DISCORD)           -->
   <!-- ===================================================================== -->
   <div id="post-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink-main/55 backdrop-blur-xs p-4" onclick="closePostModal()">
-    <div class="bg-paper-light border-2 border-ink-main/40 rounded-sm max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+    <div data-win="Folha completa" data-icon="estrela" class="px-frame bg-paper-light max-w-2xl w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between gap-3 border-b border-ink-pencil/25 pb-3">
         <div class="flex items-center gap-1.5">
           <button id="modal-tab-blog" onclick="switchModalView('blog')" class="px-3 py-1 rounded font-mono text-xs font-semibold transition-colors">Folha do Blog</button>
           <button id="modal-tab-discord" onclick="switchModalView('discord')" class="px-3 py-1 rounded font-mono text-xs font-semibold transition-colors">Embed no Discord</button>
         </div>
-        <button onclick="closePostModal()" class="w-8 h-8 rounded hover:bg-paper-kraft flex items-center justify-center text-ink-main font-bold text-xl" aria-label="Fechar">&times;</button>
       </div>
       <div id="post-modal-content"></div>
     </div>
@@ -1194,6 +1210,47 @@
         <button onclick="confirmResetState()" class="px-4 py-2 rounded bg-accent-brick text-paper-receipt font-mono text-xs font-semibold">Sim, restaurar</button>
       </div>
     </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: ENVIAR MEU ZERADO (PLACEHOLDER: ainda não salva nem envia)     -->
+  <!-- ===================================================================== -->
+  <div id="envio-zerado-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink-main/55 p-4 overflow-y-auto" onclick="closeEnvioZeradoModal()">
+    <form data-win="Enviar meu zerado" data-icon="bandeira" data-scope="Comunidade" onsubmit="submitEnvioZerado(event)" class="ruled-paper-compact max-w-lg w-full p-6 space-y-3 my-auto" onclick="event.stopPropagation()">
+      <p class="text-sm text-ink-soft leading-relaxed">
+        Zerou um jogo? Conta pra gente! Depois que o Siu aprovar, ele aparece em <strong>Zerados pela Comunidade</strong>.
+      </p>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="col-span-2 space-y-1"><span class="font-mono text-[10px] uppercase text-ink-pencil">Seu @ no Discord / Twitch</span>
+          <input id="envio-jogador" type="text" required placeholder="@seu_nick" class="w-full bg-paper-receipt border border-ink-soft/30 px-3 py-2 text-sm text-ink-main" /></label>
+        <label class="col-span-2 space-y-1"><span class="font-mono text-[10px] uppercase text-ink-pencil">Jogo</span>
+          <input id="envio-game" type="text" required placeholder="Ex: Hollow Knight" class="w-full bg-paper-receipt border border-ink-soft/30 px-3 py-2 text-sm text-ink-main" /></label>
+        <label class="space-y-1"><span class="font-mono text-[10px] uppercase text-ink-pencil">Console</span>
+          <input id="envio-console" type="text" required placeholder="Ex: PC" class="w-full bg-paper-receipt border border-ink-soft/30 px-3 py-2 text-sm text-ink-main" /></label>
+        <label class="space-y-1"><span class="font-mono text-[10px] uppercase text-ink-pencil">Quando zerou</span>
+          <input id="envio-date" type="date" required class="w-full bg-paper-receipt border border-ink-soft/30 px-3 py-2 text-sm text-ink-main" /></label>
+        <label class="space-y-1"><span class="font-mono text-[10px] uppercase text-ink-pencil">Horas jogadas</span>
+          <input id="envio-hours" type="number" min="0" step="0.5" placeholder="Ex: 42" class="w-full bg-paper-receipt border border-ink-soft/30 px-3 py-2 text-sm text-ink-main" /></label>
+        <label class="space-y-1"><span class="font-mono text-[10px] uppercase text-ink-pencil">Nota</span>
+          <select id="envio-nota" class="w-full bg-paper-receipt border border-ink-soft/30 px-3 py-2 text-sm text-ink-main">
+            <option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option>
+          </select></label>
+        <label class="col-span-2 space-y-1"><span class="font-mono text-[10px] uppercase text-ink-pencil">Print dos créditos (opcional)</span>
+          <input id="envio-print" type="file" accept="image/*" class="w-full bg-paper-receipt border border-ink-soft/30 px-3 py-2 text-sm text-ink-main text-xs" /></label>
+        <label class="col-span-2 flex items-center gap-2 text-sm text-ink-main">
+          <input id="envio-platina" type="checkbox" /> Fiz 100% / platinei
+        </label>
+        <label class="col-span-2 space-y-1"><span class="font-mono text-[10px] uppercase text-ink-pencil">Comentário rápido</span>
+          <input id="envio-comment" type="text" maxlength="140" placeholder="O que achou do final?" class="w-full bg-paper-receipt border border-ink-soft/30 px-3 py-2 text-sm text-ink-main" /></label>
+      </div>
+      <div class="modal-actions flex items-center justify-between gap-2 pt-2">
+        <span class="font-mono text-[10px] text-ink-pencil">prévia: envio ainda não conectado</span>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeEnvioZeradoModal()" class="px-4 py-2 bg-paper-light font-mono text-xs font-semibold text-ink-main">Cancelar</button>
+          <button type="submit" class="px-4 py-2 bg-accent-olive text-paper-receipt font-mono text-xs font-semibold">Enviar para aprovação</button>
+        </div>
+      </div>
+    </form>
   </div>
 
   <!-- ===================================================================== -->
@@ -1321,6 +1378,7 @@
     let activeBauFilter = 'Tudo';
     let activeZeradosConsole = 'Todos';
     let activeZeradosAba = 'siu';
+    let zeradosBusca = '';
     let zeradosSortKey = 'recentes';
     let obsMode = 'pausa';
     let modalPostId = null;
@@ -1751,6 +1809,19 @@
       renderZerados();
     }
 
+    function setZeradosBusca(texto) {
+      zeradosBusca = texto;
+      renderZerados();
+    }
+
+    // Busca por jogo ou @usuário (sem acento e sem diferenciar maiúsculas)
+    function matchZeradoBusca(z, busca) {
+      const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      const q = norm(busca).replace(/^@/, '');
+      if (!q) return true;
+      return norm(z.game).includes(q) || norm(z.jogador).includes(q);
+    }
+
     function setZeradosAba(aba) {
       activeZeradosAba = aba;
       activeZeradosConsole = 'Todos';
@@ -1760,7 +1831,20 @@
     function renderZerados() {
       const todos = state.zerados || [];
       const daComunidade = activeZeradosAba === 'comunidade';
-      const all = todos.filter((z) => (z.por || 'siu') === activeZeradosAba);
+      const daAba = todos.filter((z) => (z.por || 'siu') === activeZeradosAba);
+
+      // Busca (só na aba da comunidade): reflete nos números, nos consoles e nas fichas
+      const buscaWrap = document.getElementById('zerados-busca-wrap');
+      buscaWrap.classList.toggle('hidden', !daComunidade);
+      buscaWrap.classList.toggle('flex', daComunidade);
+      const buscaAtiva = daComunidade && zeradosBusca.trim() !== '';
+      const all = buscaAtiva ? daAba.filter((z) => matchZeradoBusca(z, zeradosBusca)) : daAba;
+      if (daComunidade) {
+        const jogos = [...new Set(daAba.map((z) => z.game))];
+        const users = [...new Set(daAba.map((z) => z.jogador).filter(Boolean).map((u) => '@' + u))];
+        document.getElementById('zerados-busca-sugestoes').innerHTML = [...users, ...jogos].map((v) => `<option value="${escapeAttr(v)}"></option>`).join('');
+        document.getElementById('zerados-busca-info').textContent = buscaAtiva ? `${all.length} de ${daAba.length} zerados` : '';
+      }
 
       document.querySelectorAll('#zerados-abas .zerados-aba-btn').forEach((btn) => {
         const active = btn.dataset.aba === activeZeradosAba;
@@ -1769,7 +1853,7 @@
         btn.querySelector('.zerados-aba-count').textContent = `(${todos.filter((z) => (z.por || 'siu') === btn.dataset.aba).length})`;
       });
       const scope = document.querySelector('#zerados-stats .px-scope');
-      if (scope) scope.textContent = daComunidade ? 'Comunidade' : 'Siu';
+      if (scope) scope.textContent = daComunidade ? (buscaAtiva ? `Comunidade · "${zeradosBusca.trim()}"` : 'Comunidade') : 'Siu';
 
       const totalHoras = all.reduce((s, z) => s + Number(z.hours || 0), 0);
       const media = all.length ? all.reduce((s, z) => s + Number(z.nota || 0), 0) / all.length : 0;
@@ -1811,7 +1895,7 @@
 
       const grid = document.getElementById('zerados-grid');
       if (!list.length) {
-        grid.innerHTML = `<div class="ruled-paper-compact rounded-sm p-6 text-center text-sm text-ink-soft sm:col-span-2 lg:col-span-3">${daComunidade ? 'Ninguém da comunidade registrou um zerado ainda. Manda o seu no Discord!' : 'Nenhum jogo zerado por aqui ainda. Bora pra próxima live!'}</div>`;
+        grid.innerHTML = `<div class="ruled-paper-compact rounded-sm p-6 text-center text-sm text-ink-soft sm:col-span-2 lg:col-span-3">${buscaAtiva ? 'Nenhum zerado encontrado para essa busca.' : daComunidade ? 'Ninguém da comunidade registrou um zerado ainda. Manda o seu no Discord!' : 'Nenhum jogo zerado por aqui ainda. Bora pra próxima live!'}</div>`;
         return;
       }
 
@@ -2229,6 +2313,29 @@
       modal.classList.remove('flex');
     }
 
+    // Envio de zerado pela comunidade: por enquanto só o formulário (placeholder).
+    // Quando houver backend, submitEnvioZerado deve mandar os dados para a fila de aprovação.
+    function openEnvioZeradoModal() {
+      const m = document.getElementById('envio-zerado-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      document.getElementById('envio-jogador').focus();
+    }
+
+    function closeEnvioZeradoModal() {
+      const m = document.getElementById('envio-zerado-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function submitEnvioZerado(e) {
+      e.preventDefault();
+      const game = document.getElementById('envio-game').value.trim();
+      e.target.reset();
+      closeEnvioZeradoModal();
+      showToast(`Recebido! "${game}" vai pra fila de aprovação do Siu. (prévia: ainda não é enviado)`);
+    }
+
     function openResetConfirmModal() {
       const m = document.getElementById('reset-modal');
       m.classList.remove('hidden');
@@ -2321,8 +2428,29 @@
           <span class="px-deco" aria-hidden="true"><i></i><i></i><i></i></span>`;
         el.classList.add('px-win');
         el.append(bar, body);
+        // Dentro de um modal, o × da barra fecha o modal (usa o mesmo fechamento do fundo)
+        const overlay = el.closest('.fixed.inset-0');
+        if (overlay) {
+          const x = bar.querySelector('.px-deco i:nth-child(3)');
+          x.classList.add('px-close');
+          x.setAttribute('role', 'button');
+          x.setAttribute('aria-label', 'Fechar');
+          x.title = 'Fechar';
+          x.addEventListener('click', (ev) => { ev.stopPropagation(); closeOverlay(overlay); });
+        }
       });
     }
+
+    function closeOverlay(overlay) {
+      if (typeof overlay.onclick === 'function') overlay.onclick();
+      else { overlay.classList.add('hidden'); overlay.classList.remove('flex'); }
+    }
+
+    // Esc fecha o modal que estiver aberto
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape') return;
+      document.querySelectorAll('.fixed.inset-0.flex').forEach(closeOverlay);
+    });
 
     window.addEventListener('DOMContentLoaded', () => {
       decorateWindows();
